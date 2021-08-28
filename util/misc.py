@@ -18,7 +18,8 @@ from torch import Tensor
 
 # needed due to empty tensor bug in pytorch and torchvision 0.5
 import torchvision
-if float(torchvision.__version__[:3]) < 0.7:
+tv_ver = torchvision.__version__.split('.')
+if int(tv_ver[0]) == 0 and int(tv_ver[1]) < 7: # Check torchvision < 0.7
     from torchvision.ops import _new_empty_tensor
     from torchvision.ops.misc import _output_size
 
