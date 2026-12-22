@@ -266,6 +266,29 @@ def get_sha():
     return message
 
 
+def load_model_weights(model, state_dict, allow_class_head_reset=False):
+    model_state = model.state_dict()
+    filtered_state_dict = state_dict.copy()
+    reset_keys = []
+    for key, value in state_dict.items():
+        if (allow_class_head_reset and key in model_state and 'class_embed' in key.split('.')
+                and value.shape != model_state[key].shape):
+            reset_keys.append(key)
+            del filtered_state_dict[key]
+    incompatible_keys = model.load_state_dict(filtered_state_dict, strict=False)
+    missing_keys = [key for key in incompatible_keys.missing_keys if key not in reset_keys]
+    if reset_keys:
+        print('Keeping the initialized classification head; skipped checkpoint tensors: {}'.format(
+            ', '.join(reset_keys)))
+    if missing_keys:
+        print('Model keys not loaded because they are missing from the checkpoint: {}'.format(
+            ', '.join(missing_keys)))
+    if incompatible_keys.unexpected_keys:
+        print('Checkpoint keys not loaded because they are unexpected: {}'.format(
+            ', '.join(incompatible_keys.unexpected_keys)))
+    return reset_keys
+
+
 def collate_fn(batch):
     batch = list(zip(*batch))
     batch[0] = nested_tensor_from_tensor_list(batch[0])

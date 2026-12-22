@@ -80,7 +80,7 @@ def get_args_parser():
 
     # dataset parameters
     parser.add_argument('--num_classes', default=None, type=int,
-                        help='#classes in your dataset, which can override the value hard-coded in file models/detr.py')
+                        help='maximum category id + 1, overriding the dataset default')
     parser.add_argument('--dataset_file', default='coco')
     parser.add_argument('--coco_path', type=str)
     parser.add_argument('--coco_panoptic_path', type=str)
@@ -177,8 +177,10 @@ def main(args):
                 args.resume, map_location='cpu', check_hash=True)
         else:
             checkpoint = torch.load(args.resume, map_location='cpu')
-        model_without_ddp.load_state_dict(checkpoint['model'], strict=False)
-        if not args.eval and 'optimizer' in checkpoint and 'lr_scheduler' in checkpoint and 'epoch' in checkpoint:
+        reset_keys = utils.load_model_weights(
+            model_without_ddp, checkpoint['model'], allow_class_head_reset=not args.eval)
+        if (not args.eval and not reset_keys and 'optimizer' in checkpoint
+                and 'lr_scheduler' in checkpoint and 'epoch' in checkpoint):
             optimizer.load_state_dict(checkpoint['optimizer'])
             lr_scheduler.load_state_dict(checkpoint['lr_scheduler'])
             args.start_epoch = checkpoint['epoch'] + 1

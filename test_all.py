@@ -10,7 +10,7 @@ from models.matcher import HungarianMatcher
 from models.position_encoding import PositionEmbeddingSine, PositionEmbeddingLearned
 from models.backbone import Backbone, Joiner, BackboneBase
 from util import box_ops
-from util.misc import nested_tensor_from_tensor_list
+from util.misc import load_model_weights, nested_tensor_from_tensor_list
 from hubconf import detr_resnet50, detr_resnet50_panoptic
 
 # onnxruntime requires python 3.5 or above
@@ -121,6 +121,53 @@ class Tester(unittest.TestCase):
         out_script = scripted_model(x)
         self.assertTrue(out["pred_logits"].equal(out_script["pred_logits"]))
         self.assertTrue(out["pred_boxes"].equal(out_script["pred_boxes"]))
+
+
+class CheckpointLoadingTester(unittest.TestCase):
+
+    @staticmethod
+    def make_model(num_classes):
+        model = nn.Module()
+        model.class_embed = nn.Linear(4, num_classes + 1)
+        model.bbox_embed = nn.Linear(4, 2)
+        return model
+
+    def test_incompatible_class_head_is_kept_initialized(self):
+        model = self.make_model(num_classes=2)
+        checkpoint_model = self.make_model(num_classes=91)
+        with torch.no_grad():
+            model.class_embed.weight.fill_(0.25)
+            model.class_embed.bias.fill_(0.5)
+            checkpoint_model.class_embed.weight.fill_(0.75)
+            checkpoint_model.bbox_embed.weight.fill_(0.75)
+
+        reset_keys = load_model_weights(
+            model, checkpoint_model.state_dict(), allow_class_head_reset=True)
+
+        self.assertEqual(set(reset_keys), {'class_embed.weight', 'class_embed.bias'})
+        self.assertTrue(torch.equal(model.class_embed.weight, torch.full_like(model.class_embed.weight, 0.25)))
+        self.assertTrue(torch.equal(model.class_embed.bias, torch.full_like(model.class_embed.bias, 0.5)))
+        self.assertTrue(torch.equal(model.bbox_embed.weight, checkpoint_model.bbox_embed.weight))
+
+    def test_incompatible_class_head_is_not_skipped_by_default(self):
+        model = self.make_model(num_classes=2)
+        checkpoint_model = self.make_model(num_classes=91)
+
+        with self.assertRaises(RuntimeError):
+            load_model_weights(model, checkpoint_model.state_dict())
+
+    def test_compatible_class_head_is_loaded(self):
+        model = self.make_model(num_classes=2)
+        checkpoint_model = self.make_model(num_classes=2)
+        with torch.no_grad():
+            checkpoint_model.class_embed.weight.fill_(0.75)
+            checkpoint_model.class_embed.bias.fill_(0.75)
+
+        reset_keys = load_model_weights(model, checkpoint_model.state_dict())
+
+        self.assertEqual(reset_keys, [])
+        self.assertTrue(torch.equal(model.class_embed.weight, checkpoint_model.class_embed.weight))
+        self.assertTrue(torch.equal(model.class_embed.bias, checkpoint_model.class_embed.bias))
 
 
 @unittest.skipIf(onnxruntime is None, 'ONNX Runtime unavailable')

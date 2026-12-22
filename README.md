@@ -190,6 +190,29 @@ path/to/coco/
   val2017/      # val images
 ```
 
+### Custom dataset fine-tuning
+
+Select `--dataset_file custom` to use the custom builder. It reads COCO-format annotations from the following layout (the directory names are fixed by `datasets/custom.py`):
+```
+path/to/custom/
+  annotations/
+    custom_train.json
+    custom_val.json
+  train2017/    # training images
+  val2017/      # validation images
+```
+
+Both JSON files must contain the COCO `images`, `annotations`, and `categories` arrays. Image entries provide `id`, `file_name`, `width`, and `height`. Annotation entries provide `id`, `image_id`, `category_id`, `bbox` as `[x, y, width, height]`, and `area`; `iscrowd` is optional and defaults to zero. Add `segmentation` to each annotation when training with `--masks`.
+
+Category IDs are used directly as class indices. Set `--num_classes` to the largest `category_id` plus one, not simply to the number of categories; DETR adds the no-object logit separately. For example, use `--num_classes 2` for one category with ID 1, or `--num_classes 3` for categories with IDs 1 and 2. IDs must be non-negative and smaller than `--num_classes`.
+
+To fine-tune the pretrained DETR R50 model on a one-category dataset whose category ID is 1:
+```
+python main.py --dataset_file custom --coco_path /path/to/custom --num_classes 2 --resume https://dl.fbaipublicfiles.com/detr/detr-r50-e632da11.pth --output_dir /output/path/custom_model
+```
+
+When fine-tuning and the checkpoint classification head has a different shape, its tensors are skipped so the newly initialized head is retained. Other incompatible tensor shapes still raise an error. Optimizer and scheduler state from a full training checkpoint is not resumed when the classification head is reset.
+
 ## Training
 To train baseline DETR on a single node with 8 gpus for 300 epochs run:
 ```

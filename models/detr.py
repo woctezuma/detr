@@ -316,10 +316,11 @@ def build(args):
         # max_obj_id + 1, but the exact value doesn't really matter
         num_classes = 250
     if args.dataset_file == 'custom':
-        # "You should always use num_classes = max_id + 1 where max_id is the highest class ID that you have in your dataset."
+        # "You should always use num_classes = max_id + 1 where max_id is the highest class ID
+        # that you have in your dataset."
         # Reference: https://github.com/facebookresearch/detr/issues/108#issuecomment-650269223
         num_classes = 2
-    num_classes_specified_at_run_time = args.num_classes
+    num_classes_specified_at_run_time = getattr(args, 'num_classes', None)
     if num_classes_specified_at_run_time is not None:
         # Override the value hard-coded in this file with the value specified at run-time
         num_classes = num_classes_specified_at_run_time

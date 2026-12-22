@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .coco import CocoDetection, make_coco_transforms
 
+
 def build(image_set, args):
     root = Path(args.coco_path)
     assert root.exists(), f'provided path {root} to custom dataset does not exist'
